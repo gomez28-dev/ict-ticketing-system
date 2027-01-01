@@ -1,0 +1,111 @@
+    <!-- SweetAlert2 Flash Messages & Universal Confirmation -->
+    {% if messages %}
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const isDark = document.documentElement.classList.contains('dark');
+            {% for message in messages %}
+            Swal.fire({
+                icon: '{% if message.tags == "error" %}error{% elif message.tags == "success" %}success{% elif message.tags == "warning" %}warning{% else %}info{% endif %}',
+                title: '{% if message.tags == "error" %}Error{% elif message.tags == "success" %}Success{% elif message.tags == "warning" %}Warning{% else %}Notice{% endif %}',
+                text: '{{ message|escapejs }}',
+                confirmButtonColor: '#2563eb',
+                background: isDark ? '#1f2937' : '#ffffff',
+                color: isDark ? '#f3f4f6' : '#1f2937'
+            });
+            {% endfor %}
+        });
+    </script>
+    {% endif %}
+
+    <script>
+        // Universal confirmation handler via SweetAlert2
+        document.addEventListener('submit', function (e) {
+            const form = e.target;
+            if (!form || form.tagName !== 'FORM') return;
+            const confirmMessage = form.dataset.confirm;
+            if (!confirmMessage) return;
+
+            if (form.dataset.confirmed === 'true') {
+                return;
+            }
+
+            // HTML5 validation safeguard first
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                e.preventDefault();
+                return;
+            }
+
+            e.preventDefault();
+            const submitter = e.submitter;
+            const isDark = document.documentElement.classList.contains('dark');
+            const confirmTitle = form.dataset.confirmTitle || 'Are you sure?';
+            const confirmBtn = form.dataset.confirmBtn || 'Yes, proceed';
+
+            Swal.fire({
+                title: confirmTitle,
+                text: confirmMessage,
+                icon: form.dataset.confirmIcon || 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc2626',
+                cancelButtonColor: '#6b7280',
+                confirmButtonText: confirmBtn,
+                cancelButtonText: 'Cancel',
+                background: isDark ? '#1f2937' : '#ffffff',
+                color: isDark ? '#f3f4f6' : '#1f2937'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    form.dataset.confirmed = 'true';
+                    if (submitter && submitter.name) {
+                        let hiddenInput = form.querySelector(`input[type="hidden"][name="${submitter.name}"]`);
+                        if (!hiddenInput) {
+                            hiddenInput = document.createElement('input');
+                            hiddenInput.type = 'hidden';
+                            hiddenInput.name = submitter.name;
+                            form.appendChild(hiddenInput);
+                        }
+                        hiddenInput.value = submitter.value;
+                    }
+                    if (typeof form.requestSubmit === 'function') {
+                        form.requestSubmit(submitter);
+                    } else {
+                        form.submit();
+                    }
+                }
+            });
+        }, false);
+
+        // Client-side single-click submit lock
+        document.addEventListener('submit', function (e) {
+            const form = e.target;
+            if (!form || form.tagName !== 'FORM') return;
+            if (form.method && form.method.toUpperCase() !== 'POST') return;
+
+            if (e.defaultPrevented) {
+                return;
+            }
+
+            if (!form.checkValidity()) {
+                return;
+            }
+
+            if (form.dataset.confirm && !form.dataset.confirmed) {
+                return;
+            }
+
+            if (form.dataset.submitting === 'true') {
+                e.preventDefault();
+                return;
+            }
+
+            form.dataset.submitting = 'true';
+
+            setTimeout(function () {
+                const submitButtons = form.querySelectorAll('button[type="submit"], input[type="submit"]');
+                submitButtons.forEach(function (btn) {
+                    btn.disabled = true;
+                    btn.classList.add('opacity-50', 'cursor-not-allowed');
+                });
+            }, 0);
+        }, false);
+    </script>

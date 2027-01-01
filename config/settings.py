@@ -105,7 +105,7 @@ MIDDLEWARE = [
 ]
 
 # ==========================================
-# SYSTEM FEATURE FLAGS (R1.6)
+# SYSTEM FEATURE FLAGS
 ALLOW_SCHOOL_PASSWORD_CHANGE = True
 
 # SECURITY SETTINGS

@@ -112,13 +112,13 @@ This creates a local `db.sqlite3` file in the project root with all the required
 
 ## Step 6: Import School Data
 
-The project includes a `schools.xlsx` file with school records. Import them into the database:
+The project includes a `data/schools.xlsx` file with school records. Import them into the database:
 
 ```
-python manage.py import_schools schools.xlsx
+python manage.py import_schools data/schools.xlsx
 ```
 
-> **📝 NOTE:** This command reads `schools.xlsx` from the project root and populates the school records used for the login and ticketing system.
+> **📝 NOTE:** This command reads `data/schools.xlsx` and populates the school records used for the login and ticketing system.
 
 ---
 
@@ -191,7 +191,7 @@ pip install -r requirements.txt
 python manage.py migrate
 
 # 5. Import school data
-python manage.py import_schools schools.xlsx
+python manage.py import_schools data/schools.xlsx
 
 # 6. Create admin account
 python manage.py createsuperuser
@@ -210,7 +210,7 @@ python manage.py runserver
 | `pip` is not recognized | Run `python -m pip install -r requirements.txt` instead |
 | Port 8000 already in use | Run `python manage.py runserver 8080` to use a different port |
 | Module not found errors | Make sure the virtual environment is activated (`(.venv)` in prompt) |
-| `import_schools` fails | Ensure `schools.xlsx` is in the project root directory |
+| `import_schools` fails | Ensure `data/schools.xlsx` exists in the project directory |
 
 ---
 

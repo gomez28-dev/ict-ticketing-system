@@ -13,6 +13,18 @@ from django.db import transaction
 from django.db.models import Q, Count
 from django.db.models.functions import TruncDate
 import json
+import logging
+
+logger = logging.getLogger(__name__)
+
+# Allowed non-standard email exceptions for local/staging demo accounts
+ALLOWED_EMAIL_EXCEPTIONS = [
+    'admin@test.com',
+    'employee@test.com',
+    'alice.tan@email.com',
+    'juan.pedro@email.com',
+    'ramon.sy@email.com',
+]
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import user_passes_test, login_required
@@ -172,8 +184,7 @@ def add_employee(request):
                 login_url = request.build_absolute_uri(reverse('login'))
                 send_new_account_email(email, first_name, login_url)
             except Exception as e:
-                import logging
-                logging.getLogger(__name__).error(f"Failed to send welcome email: {e}")
+                logger.error(f"Failed to send welcome email: {e}")
 
             return redirect('employee_directory')
 
@@ -299,8 +310,7 @@ def school_dashboard(request):
             new_ict_email = request.POST.get('ict_email', '').strip()
             
             normalized_email = new_ict_email.lower()
-            allowed_emails = ['admin@test.com', 'employee@test.com', 'alice.tan@email.com', 'juan.pedro@email.com', 'ramon.sy@email.com']
-            if not (normalized_email.endswith('@deped.gov.ph') or normalized_email.endswith('@gmail.com')) and normalized_email not in allowed_emails:
+            if not (normalized_email.endswith('@deped.gov.ph') or normalized_email.endswith('@gmail.com')) and normalized_email not in ALLOWED_EMAIL_EXCEPTIONS:
                 messages.error(request, "Only official @deped.gov.ph or @gmail.com email addresses are permitted.")
                 return redirect('school_dashboard')
 
@@ -334,12 +344,13 @@ def school_dashboard(request):
                     priority='MEDIUM',
                     attachment=request.FILES.get('attachment')
                 )
-                ticket.predicted_hours = predict_ticket_duration(ticket.support_type, ticket.priority)['predicted_hours']
-                ticket.predicted_days = predict_ticket_duration(ticket.support_type, ticket.priority)['predicted_days']
+                prediction = predict_ticket_duration(ticket.support_type, ticket.priority)
+                ticket.predicted_hours = prediction['predicted_hours']
+                ticket.predicted_days = prediction['predicted_days']
                 ticket.save()
                 return redirect(f"{reverse('school_dashboard')}?submitted=true&ticket_id={ticket.id}")
             except Exception as e:
-                print(f"Submission Error: {e}")
+                logger.exception("Ticket submission error: %s", e)
                 messages.error(request, "Failed to create ticket. Please try again.")
         
         return redirect('school_dashboard')
@@ -499,7 +510,7 @@ def documents_view(request):
     resolved_tickets = Ticket.objects.filter(status='RESOLVED').order_by('-updated_at')
     completed_qs = Ticket.objects.filter(status='COMPLETED').order_by('-updated_at')
 
-    # R1.3: Search filtering on completed documents
+    # Search filtering on completed documents
     search_query = request.GET.get('search', '').strip()
     if search_query:
         completed_qs = completed_qs.filter(
@@ -510,7 +521,7 @@ def documents_view(request):
             Q(description__icontains=search_query)
         )
 
-    # R1.3: Server-side pagination (25 rows per page)
+    # Server-side pagination (25 rows per page)
     paginator = Paginator(completed_qs, 25)
     page_number = request.GET.get('page', 1)
     try:
@@ -1138,14 +1149,12 @@ def employee_receipt_view(request, ticket_id):
     if not (is_employee or is_school or is_admin):
         if not request.user.is_authenticated and not is_school:
             return redirect('admin_login')
-        from django.contrib import messages
         messages.error(request, 'You do not have permission to access this document.')
         return redirect('dashboard' if request.user.is_authenticated else 'school_dashboard')
         
     ticket = get_object_or_404(Ticket, id=ticket_id)
     
     if is_school and ticket.school_name != request.session.get('school_name'):
-        from django.contrib import messages
         messages.error(request, 'You do not have permission to access this document.')
         return redirect('school_dashboard')
 
@@ -1616,8 +1625,7 @@ def request_access(request):
             })
 
         normalized_email = email.lower()
-        allowed_emails = ['admin@test.com', 'employee@test.com', 'alice.tan@email.com', 'juan.pedro@email.com', 'ramon.sy@email.com']
-        if not (normalized_email.endswith('@deped.gov.ph') or normalized_email.endswith('@gmail.com')) and normalized_email not in allowed_emails:
+        if not (normalized_email.endswith('@deped.gov.ph') or normalized_email.endswith('@gmail.com')) and normalized_email not in ALLOWED_EMAIL_EXCEPTIONS:
             return render(request, 'tickets/request_access.html', {
                 'error': 'Only official @deped.gov.ph or @gmail.com email addresses are permitted.',
                 'schools': schools,
@@ -1702,8 +1710,7 @@ def approve_account_request(request, request_id):
             request=request
         )
 
-        import logging
-        logging.getLogger(__name__).info(
+        logger.info(
             f"Admin {request.user.username} approved school account request #{request_id} for '{school.name}'. "
             f"Email sent: {email_sent}"
         )
@@ -1751,8 +1758,7 @@ def reject_account_request(request, request_id):
             request=request
         )
 
-        import logging
-        logging.getLogger(__name__).info(
+        logger.info(
             f"Admin {request.user.username} rejected school account request #{request_id} for '{school_name}'. "
             f"Email sent: {email_sent}"
         )
@@ -1885,7 +1891,7 @@ def settings_view(request):
 
 
 # ==========================================
-# PERFORMANCE REVIEW SYSTEM (Phase 4)
+# PERFORMANCE REVIEW SYSTEM
 # ==========================================
 
 @user_passes_test(is_admin_or_superuser, login_url='dashboard')
@@ -1975,7 +1981,7 @@ def submit_performance_review(request, ticket_id):
 
 
 # ==========================================
-# EMPLOYEE PROFILE SYSTEM (Phase 5)
+# EMPLOYEE PROFILE SYSTEM
 # ==========================================
 
 @login_required
@@ -2012,7 +2018,6 @@ def employee_profile(request, user_id):
     reviews = PerformanceReview.objects.filter(employee=profile_user).order_by('-created_at')[:10]
 
     # Radar chart data — scores are 0-5 in DB, convert to 0-100 for chart
-    import json
     radar_data = json.dumps({
         'quality': round(profile_user.quality_score * 20, 1),
         'efficiency': round(profile_user.efficiency_score * 20, 1),
@@ -2063,7 +2068,7 @@ def edit_employee_profile(request, user_id):
 
 
 # ==========================================
-# OMR SCANNER SYSTEM (Phase 6)
+# OMR SCANNER SYSTEM
 # ==========================================
 
 @login_required
@@ -2283,7 +2288,6 @@ def health_check(request):
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1;")
             cursor.fetchone()
-        from .models import School
         school_count = School.objects.count()
         return JsonResponse({
             'status': 'healthy',
@@ -2298,13 +2302,13 @@ def health_check(request):
         }, status=500)
 
 # ==========================================
-# PHASE 2: TICKET ACKNOWLEDGMENT & TRANSFER & SCHOOL PASSWORD
+# TICKET ACKNOWLEDGMENT, TRANSFER & SCHOOL PASSWORD
 # ==========================================
 
 @login_required
 def acknowledge_ticket(request, ticket_id):
     """
-    R2.3: Agent Ticket Acknowledgment.
+    Agent Ticket Acknowledgment.
     Allows the assigned agent or Admin to confirm receipt of an assigned ticket
     with an operational status note (e.g. for checking or needs verification).
     """
@@ -2357,7 +2361,7 @@ def acknowledge_ticket(request, ticket_id):
 @login_required
 def transfer_ticket(request, ticket_id):
     """
-    R2.2: Transfer assigned ticket to another agent to balance workload.
+    Transfer assigned ticket to another agent to balance workload.
     Authorized for assigned agent or Admin/Superadmin.
     Does NOT increment total_tasks_done.
     """
@@ -2435,13 +2439,12 @@ def transfer_ticket(request, ticket_id):
 
 def school_change_password(request):
     """
-    R1.6: Authenticated school self-service password change.
+    Authenticated school self-service password change.
     Gated behind settings.ALLOW_SCHOOL_PASSWORD_CHANGE.
     """
     if not request.session.get('is_school_authenticated'):
         return redirect('school_login')
 
-    from django.conf import settings
     if not getattr(settings, 'ALLOW_SCHOOL_PASSWORD_CHANGE', False):
         messages.error(request, 'School password change is currently disabled by system administrator.')
         return redirect('school_dashboard')

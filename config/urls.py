@@ -80,19 +80,19 @@ urlpatterns = [
     path('school-dashboard/delete-account/', views.delete_school_account, name='delete_school_account'),
     path('school-dashboard/change-password/', views.school_change_password, name='school_change_password'),
 
-    # Performance Review (Phase 4)
+    # Performance Review
     path('admin-dashboard/documents/review/<int:ticket_id>/', views.submit_performance_review, name='submit_performance_review'),
 
-    # Employee Profile (Phase 5)
+    # Employee Profile
     path('admin-dashboard/employees/<int:user_id>/profile/', views.employee_profile, name='employee_profile'),
     path('admin-dashboard/employees/<int:user_id>/edit/', views.edit_employee_profile, name='edit_employee_profile'),
 
-    # OMR Scanner (Phase 6)
+    # OMR Scanner
     path('admin-dashboard/scanner/', views.mobile_scanner, name='mobile_scanner'),
     path('admin-dashboard/api/process-scan/', views.api_process_scan, name='api_process_scan'),
     path('admin-dashboard/api/save-review/', views.api_save_review, name='api_save_review'),
 
-    # Password Change (Phase 7)
+    # Password Change
     path('admin-dashboard/change-password/', views.change_password, name='change_password'),
     path('admin-dashboard/dismiss-password-change/', views.dismiss_password_change, name='dismiss_password_change'),
 ]

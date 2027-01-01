@@ -50,6 +50,6 @@ services:
       - key: BOOTSTRAP_IMPORT_SCHOOLS
         value: "True"
       - key: BOOTSTRAP_SCHOOLS_FILE
-        value: schools.xlsx
+        value: data/schools.xlsx
       - key: BOOTSTRAP_IMPORT_PERFORMANCE
         value: "True"
